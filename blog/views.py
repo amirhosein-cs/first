@@ -3,6 +3,8 @@ from blog.forms import CommentForm
 from django.contrib import messages
 from blog.models import Post,Comment
 from django.core.paginator import Paginator,EmptyPage,PageNotAnInteger
+from django.http import HttpResponseRedirect
+from django.urls import reverse
 # Create your views here.
 def blog_view(request,**kwargs):
     Posts = Post.objects.filter(status=1)
@@ -22,7 +24,6 @@ def blog_view(request,**kwargs):
     return render(request,'blog/blog-home.html',context)
 
 def blog_single(request,pid):
-    form = CommentForm()
     if request.method == "POST":
         form = CommentForm(request.POST)
         if form.is_valid():
@@ -34,7 +35,6 @@ def blog_single(request,pid):
             return redirect("blog:single",pid)
     Posts = Post.objects.filter(status=1)
     post = get_object_or_404(Posts,pk=pid)
-    comments = Comment.objects.filter(post=post.id,approved=True)
     AllPosts = list(Posts)
     Total = len(Posts)
     try:
@@ -43,16 +43,22 @@ def blog_single(request,pid):
         index = -1
     Prev_post = AllPosts[index-1] if index > 0 else None #اینجا رو جوری بنویس که اگه پستی موجود نبود بنویسه یا بیاره از اول template  ها رو هم درست کن
     Next_post = AllPosts[index+1] if index < (Total-1) else None #اینجا رو جوری بنویس که اگه پستی موجود نبود بنویسه یا بیاره از اول template  ها رو هم درست کن
-    context = {
-        'post':post,
-        'Prev_post':Prev_post,
-        'Next_post':Next_post,
-        'AllPosts':AllPosts,
-        'Total':Total,
-        'Comments':comments,
-        'form':form,
-    }
-    return render(request,'blog/blog-single.html',context)
+    # edame sh ro okay ko ke vaghti log in mikone bereh hamon safhe ke bod
+    if not post.login_required:
+        comments = Comment.objects.filter(post=post.id,approved=True)
+        form = CommentForm()
+        context = {
+            'post':post,
+            'Prev_post':Prev_post,
+            'Next_post':Next_post,
+            'AllPosts':AllPosts,
+            'Total':Total,
+            'Comments':comments,
+            'form':form,
+        }
+        return render(request,'blog/blog-single.html',context)
+    else:
+        return HttpResponseRedirect(reverse('accounts:login'))
 
 def test(request):
     return render(request,'test.html')
